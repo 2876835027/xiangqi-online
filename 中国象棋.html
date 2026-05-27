@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中国象棋</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: linear-gradient(135deg, #3c1f0a 0%, #5a3825 30%, #4a2810 60%, #2e1404 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: 'STSong', 'SimSun', 'KaiTi', 'FangSong', 'Microsoft YaHei', serif;
+  user-select: none;
+}
+
+.game-container {
+  background: linear-gradient(180deg, #8B5E3C 0%, #A0724A 50%, #7D4E30 100%);
+  border-radius: 16px;
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.5),
+    inset 0 1px 0 rgba(255,255,255,0.1),
+    0 0 0 4px #5C3317,
+    0 0 0 8px #3E1F0A;
+  padding: 24px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.mode-group, .diff-group {
+  display: flex;
+  gap: 4px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.mode-btn, .diff-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  color: #d4c4a8;
+  background: transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.mode-btn:hover, .diff-btn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.1);
+}
+
+.mode-btn.active, .diff-btn.active {
+  background: #C8944A;
+  color: #3c1f0a;
+  font-weight: bold;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.diff-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.diff-btn .lock-icon {
+  margin-right: 2px;
+  font-size: 12px;
+}
+
+.action-btn {
+  padding: 8px 18px;
+  border: 2px solid #C8944A;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  color: #C8944A;
+  background: transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.action-btn:hover:not(:disabled) {
+  background: #C8944A;
+  color: #3c1f0a;
+}
+
+.action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.status-text {
+  color: #f0d89c;
+  font-size: 16px;
+  font-weight: bold;
+  min-width: 120px;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+}
+
+.main-area {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.board-wrapper {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+
+canvas {
+  display: block;
+  cursor: pointer;
+}
+
+.thinking-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0,0,0,0.75);
+  color: #f0d89c;
+  padding: 12px 28px;
+  border-radius: 8px;
+  font-size: 18px;
+  pointer-events: none;
+  border: 1px solid #C8944A;
+}
+
+.simple-lose-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  z-index: 10;
+  animation: fadeIn 0.3s ease;
+}
+
+.simple-lose-content {
+  text-align: center;
+  animation: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+}
+
+.simple-lose-image {
+  margin-bottom: 12px;
+  animation: wobble 1s ease infinite;
+}
+
+.simple-lose-image img {
+  max-width: 220px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+
+.simple-lose-text {
+  font-size: 36px;
+  font-weight: bold;
+  color: #FFD700;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 20px rgba(255,215,0,0.3);
+  margin-bottom: 8px;
+  font-family: 'KaiTi', 'STKaiti', 'SimSun', serif;
+}
+
+.simple-lose-sub {
+  font-size: 16px;
+  color: #d4c4a8;
+  margin-bottom: 20px;
+}
+
+.simple-lose-btn {
+  padding: 10px 32px;
+  font-size: 18px;
+  font-family: inherit;
+  background: linear-gradient(180deg, #C8944A 0%, #A0724A 100%);
+  color: #3c1f0a;
+  border: 2px solid #FFD700;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.simple-lose-btn:hover {
+  background: linear-gradient(180deg, #DAA520 0%, #C8944A 100%);
+  transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bounceIn {
+  0% { transform: scale(0.3); opacity: 0; }
+  50% { transform: scale(1.05); }
+  70% { transform: scale(0.95); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+
+.side-panel {
+  background: rgba(0,0,0,0.25);
+  border-radius: 10px;
+  padding: 12px;
+  width: 200px;
+  max-height: 600px;
+  display: flex;
+  flex-direction: column;
+}
+
+.side-panel h3 {
+  color: #f0d89c;
+  text-align: center;
+  margin-bottom: 8px;
+  font-size: 16px;
+  border-bottom: 1px solid rgba(200,148,74,0.3);
+  padding-bottom: 8px;
+}
+
+.move-list {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.move-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.move-list::-webkit-scrollbar-thumb {
+  background: rgba(200,148,74,0.4);
+  border-radius: 2px;
+}
+
+.move-item {
+  padding: 4px 8px;
+  color: #d4c4a8;
+  font-size: 13px;
+  border-radius: 4px;
+  margin-bottom: 2px;
+  font-family: 'Courier New', monospace;
+}
+
+.move-item.red-move { color: #ff8888; }
+.move-item.black-move { color: #aaccaa; }
+
+.empty-history {
+  color: rgba(212,196,168,0.4);
+  text-align: center;
+  margin-top: 40px;
+  font-size: 13px;
+}
+
+/* ===== 联机对战样式 ===== */
+.room-panel {
+  background: rgba(0,0,0,0.15);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.room-btn {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: bold;
+  color: #3c1f0a;
+  background: linear-gradient(180deg, #DAA520 0%, #C8944A 100%);
+  transition: all 0.2s;
+}
+.room-btn:hover { filter: brightness(1.1); transform: scale(1.03); }
+.room-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.room-btn.secondary {
+  background: rgba(255,255,255,0.12);
+  color: #d4c4a8;
+}
+.room-id-display {
+  background: rgba(0,0,0,0.3);
+  color: #FFD700;
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: 4px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.room-id-display:hover { background: rgba(0,0,0,0.5); }
+.room-id-label {
+  color: #a08868;
+  font-size: 12px;
+  margin-right: 4px;
+}
+.room-input {
+  padding: 8px 12px;
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  background: rgba(0,0,0,0.3);
+  color: #FFD700;
+  font-size: 18px;
+  width: 100px;
+  text-align: center;
+  font-family: 'Consolas', 'Courier New', monospace;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.room-input:focus { border-color: #C8944A; }
+.room-status {
+  color: #d4c4a8;
+  font-size: 14px;
+}
+.room-status .dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.dot.online { background: #4CAF50; box-shadow: 0 0 6px #4CAF50; }
+.dot.offline { background: #f44336; box-shadow: 0 0 6px #f44336; }
+.dot.waiting { background: #FF9800; box-shadow: 0 0 6px #FF9800; animation: pulse 1.5s infinite; }
+.resign-btn {
+  padding: 8px 16px;
+  border: 1px solid rgba(255,100,100,0.3);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  color: #f44336;
+  background: rgba(244,67,54,0.1);
+  transition: all 0.2s;
+}
+.resign-btn:hover { background: rgba(244,67,54,0.25); }
+.undo-pending-text {
+  color: #FFD700;
+  font-size: 14px;
+  animation: pulse 1s infinite;
+}
+
+@media (max-width: 800px) {
+  .main-area {
+    flex-direction: column;
+    align-items: center;
+  }
+  .side-panel {
+    width: 100%;
+    max-height: 200px;
+  }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="game-container">
+    <div class="top-bar">
+      <div class="mode-group">
+        <button class="mode-btn" :class="{ active: gameMode === 'pvp' }" @click="switchMode('pvp')">双人对战</button>
+        <button class="mode-btn" :class="{ active: gameMode === 'ai' }" @click="switchMode('ai')">人机对战</button>
+        <button class="mode-btn" :class="{ active: gameMode === 'online' }" @click="switchMode('online')">联机对战</button>
+      </div>
+      <div class="diff-group" v-if="gameMode === 'ai'">
+        <button class="diff-btn" :class="{ active: aiDifficulty === 'simple' }" @click="changeDifficulty('simple')">简单</button>
+        <button class="diff-btn"
+          :class="{ active: aiDifficulty === 'medium' }"
+          :disabled="!unlockedDifficulties.includes('medium')"
+          @click="changeDifficulty('medium')">
+          <span v-if="!unlockedDifficulties.includes('medium')" class="lock-icon">🔒</span>中等
+        </button>
+        <button class="diff-btn"
+          :class="{ active: aiDifficulty === 'hard' }"
+          :disabled="!unlockedDifficulties.includes('hard')"
+          @click="changeDifficulty('hard')">
+          <span v-if="!unlockedDifficulties.includes('hard')" class="lock-icon">🔒</span>困难
+        </button>
+      </div>
+      <span class="status-text">{{ statusText }}</span>
+      <button class="action-btn" :disabled="!canUndo" @click="undoMove">悔棋</button>
+      <button class="action-btn" @click="startNewGame">新局</button>
+    </div>
+    <div class="room-panel" v-if="gameMode === 'online'">
+      <template v-if="onlineMode === 'idle'">
+        <button class="room-btn" @click="createRoom">创建房间</button>
+        <span class="room-status">或</span>
+        <input class="room-input" v-model="joinRoomId" placeholder="房间号" maxlength="6" @keyup.enter="joinRoom">
+        <button class="room-btn" :disabled="!joinRoomId" @click="joinRoom">加入</button>
+        <span class="room-status" v-if="connectionError" style="color:#f44336">{{ connectionError }}</span>
+      </template>
+      <template v-if="onlineMode === 'hosting'">
+        <span class="room-id-label">房间号</span>
+        <span class="room-id-display" @click="copyRoomId" :title="'点击复制'">{{ roomId }}</span>
+        <span class="room-status"><span class="dot waiting"></span>等待对手加入...</span>
+        <button class="room-btn secondary" @click="leaveRoom">取消</button>
+      </template>
+      <template v-if="onlineMode === 'playing'">
+        <span class="room-id-label">房间</span>
+        <span class="room-id-display" @click="copyRoomId">{{ roomId }}</span>
+        <span class="room-status">
+          <span class="dot" :class="opponentConnected ? 'online' : 'offline'"></span>
+          你执{{ myColor === 'red' ? '红' : '黑' }}方
+          <span v-if="!opponentConnected" style="color:#f44336"> | 对手已断线</span>
+        </span>
+        <span class="room-status" v-if="isMyTurn && !gameOver" style="color:#FFD700">轮到你走棋</span>
+        <span class="room-status" v-if="!isMyTurn && !gameOver" style="color:#888">等待对手</span>
+        <span class="undo-pending-text" v-if="undoPending">等待对手确认悔棋...</span>
+        <button class="action-btn" :disabled="!isMyTurn || gameOver" @click="requestUndo">悔棋</button>
+        <button class="resign-btn" :disabled="gameOver" @click="resignGame">认输</button>
+      </template>
+    </div>
+    <div class="main-area">
+      <div class="board-wrapper">
+        <canvas ref="boardCanvas" width="540" height="600" @click="handleCanvasClick"></canvas>
+        <div v-if="aiThinking" class="thinking-overlay">思考中...</div>
+        <div v-if="showTauntScreen" class="simple-lose-overlay" @click="startNewGame">
+          <div class="simple-lose-content">
+            <div class="simple-lose-image"><img src="data:image/png;base64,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" alt="嘲讽" style="max-width:200px;border-radius:12px;"></div>
+            <div class="simple-lose-text">{{ tauntText }}</div>
+            <div class="simple-lose-sub">{{ tauntSubText }}</div>
+            <button class="simple-lose-btn" @click.stop="startNewGame">再来一局</button>
+          </div>
+        </div>
+      </div>
+      <div class="side-panel">
+        <h3>棋 谱</h3>
+        <div class="move-list" ref="moveList">
+          <div v-if="moveHistory.length === 0" class="empty-history">暂无走子记录</div>
+          <div v-for="(move, idx) in moveHistory" :key="idx"
+            class="move-item" :class="move.pieceColor === 'red' ? 'red-move' : 'black-move'">
+            {{ move.label }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 常量与数据模型 ====================
+const RED = 'red';
+const BLACK = 'black';
+
+const PIECE_TYPE = {
+  KING: 'king', ADVISOR: 'advisor', ELEPHANT: 'elephant',
+  HORSE: 'horse', ROOK: 'rook', CANNON: 'cannon', PAWN: 'pawn'
+};
+
+const PIECE_CHARS = {
+  red:   { king: '帅', advisor: '仕', elephant: '相', horse: '马', rook: '车', cannon: '炮', pawn: '兵' },
+  black: { king: '将', advisor: '士', elephant: '象', horse: '马', rook: '车', cannon: '炮', pawn: '卒' }
+};
+
+const PIECE_VALUES = {
+  king: 10000, rook: 600, cannon: 300, horse: 300,
+  elephant: 120, advisor: 120, pawn: 30
+};
+
+const BOARD_ROWS = 10;
+const BOARD_COLS = 9;
+
+function createPiece(type, color, id) {
+  return { type, color, id };
+}
+
+function createInitialBoard() {
+  const board = Array.from({ length: BOARD_ROWS }, () => Array(BOARD_COLS).fill(null));
+  let id = 0;
+
+  const layout = [
+    { row: 0, pieces: [PIECE_TYPE.ROOK, PIECE_TYPE.HORSE, PIECE_TYPE.ELEPHANT, PIECE_TYPE.ADVISOR, PIECE_TYPE.KING, PIECE_TYPE.ADVISOR, PIECE_TYPE.ELEPHANT, PIECE_TYPE.HORSE, PIECE_TYPE.ROOK] },
+    { row: 2, pieces: [null, PIECE_TYPE.CANNON, null, null, null, null, null, PIECE_TYPE.CANNON, null] },
+    { row: 3, pieces: [PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN] },
+  ];
+
+  for (const { row, pieces } of layout) {
+    for (let col = 0; col < pieces.length; col++) {
+      if (pieces[col]) {
+        board[row][col] = createPiece(pieces[col], BLACK, id++);
+      }
+    }
+  }
+
+  const redLayout = [
+    { row: 6, pieces: [PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN, null, PIECE_TYPE.PAWN] },
+    { row: 7, pieces: [null, PIECE_TYPE.CANNON, null, null, null, null, null, PIECE_TYPE.CANNON, null] },
+    { row: 9, pieces: [PIECE_TYPE.ROOK, PIECE_TYPE.HORSE, PIECE_TYPE.ELEPHANT, PIECE_TYPE.ADVISOR, PIECE_TYPE.KING, PIECE_TYPE.ADVISOR, PIECE_TYPE.ELEPHANT, PIECE_TYPE.HORSE, PIECE_TYPE.ROOK] },
+  ];
+
+  for (const { row, pieces } of redLayout) {
+    for (let col = 0; col < pieces.length; col++) {
+      if (pieces[col]) {
+        board[row][col] = createPiece(pieces[col], RED, id++);
+      }
+    }
+  }
+
+  return board;
+}
+
+function cloneBoard(board) {
+  return board.map(row => row.map(cell => cell ? { ...cell } : null));
+}
+
+function findKing(board, color) {
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const p = board[r][c];
+      if (p && p.type === PIECE_TYPE.KING && p.color === color) return { row: r, col: c };
+    }
+  }
+  return null;
+}
+
+function opponentColor(color) {
+  return color === RED ? BLACK : RED;
+}
+
+function inBounds(r, c) {
+  return r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS;
+}
+
+// ==================== 走子生成 ====================
+
+function isInPalace(row, col, color) {
+  if (color === BLACK) return row >= 0 && row <= 2 && col >= 3 && col <= 5;
+  return row >= 7 && row <= 9 && col >= 3 && col <= 5;
+}
+
+function hasCrossedRiver(row, color) {
+  if (color === RED) return row <= 4;
+  return row >= 5;
+}
+
+function getKingMoves(board, row, col, color) {
+  const moves = [];
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dr, dc] of dirs) {
+    const nr = row + dr, nc = col + dc;
+    if (isInPalace(nr, nc, color) && inBounds(nr, nc)) {
+      const target = board[nr][nc];
+      if (!target || target.color !== color) moves.push({ row: nr, col: nc });
+    }
+  }
+  return moves;
+}
+
+function getAdvisorMoves(board, row, col, color) {
+  const moves = [];
+  const dirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
+  for (const [dr, dc] of dirs) {
+    const nr = row + dr, nc = col + dc;
+    if (isInPalace(nr, nc, color) && inBounds(nr, nc)) {
+      const target = board[nr][nc];
+      if (!target || target.color !== color) moves.push({ row: nr, col: nc });
+    }
+  }
+  return moves;
+}
+
+function getElephantMoves(board, row, col, color) {
+  const moves = [];
+  const patterns = [
+    { dr: -2, dc: -2, er: -1, ec: -1 },
+    { dr: -2, dc:  2, er: -1, ec:  1 },
+    { dr:  2, dc: -2, er:  1, ec: -1 },
+    { dr:  2, dc:  2, er:  1, ec:  1 },
+  ];
+  for (const { dr, dc, er, ec } of patterns) {
+    const nr = row + dr, nc = col + dc;
+    const eyeR = row + er, eyeC = col + ec;
+    if (!inBounds(nr, nc)) continue;
+    if (hasCrossedRiver(nr, color)) continue; // can't cross river
+    if (board[eyeR][eyeC]) continue; // eye blocked (塞象眼)
+    const target = board[nr][nc];
+    if (!target || target.color !== color) moves.push({ row: nr, col: nc });
+  }
+  return moves;
+}
+
+function getHorseMoves(board, row, col, color) {
+  const moves = [];
+  const legChecks = [
+    { lr: -1, lc: 0, moves: [[-2,-1],[-2,1]] },
+    { lr:  1, lc: 0, moves: [[ 2,-1],[ 2,1]] },
+    { lr: 0, lc: -1, moves: [[-1,-2],[ 1,-2]] },
+    { lr: 0, lc:  1, moves: [[-1, 2],[ 1, 2]] },
+  ];
+  for (const { lr, lc, moves: dests } of legChecks) {
+    const legR = row + lr, legC = col + lc;
+    if (!inBounds(legR, legC)) continue;
+    if (board[legR][legC]) continue; // leg blocked (蹩马脚)
+    for (const [dr, dc] of dests) {
+      const nr = row + dr, nc = col + dc;
+      if (!inBounds(nr, nc)) continue;
+      const target = board[nr][nc];
+      if (!target || target.color !== color) moves.push({ row: nr, col: nc });
+    }
+  }
+  return moves;
+}
+
+function getRookMoves(board, row, col, color) {
+  const moves = [];
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dr, dc] of dirs) {
+    let nr = row + dr, nc = col + dc;
+    while (inBounds(nr, nc)) {
+      const target = board[nr][nc];
+      if (!target) {
+        moves.push({ row: nr, col: nc });
+      } else {
+        if (target.color !== color) moves.push({ row: nr, col: nc });
+        break;
+      }
+      nr += dr; nc += dc;
+    }
+  }
+  return moves;
+}
+
+function getCannonMoves(board, row, col, color) {
+  const moves = [];
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (const [dr, dc] of dirs) {
+    let nr = row + dr, nc = col + dc;
+    // non-capture moves: straight line until blocked
+    while (inBounds(nr, nc) && !board[nr][nc]) {
+      moves.push({ row: nr, col: nc });
+      nr += dr; nc += dc;
+    }
+    // capture: jump over exactly one piece (炮架)
+    if (inBounds(nr, nc) && board[nr][nc]) {
+      nr += dr; nc += dc; // skip the mount
+      while (inBounds(nr, nc)) {
+        if (board[nr][nc]) {
+          if (board[nr][nc].color !== color) moves.push({ row: nr, col: nc });
+          break;
+        }
+        nr += dr; nc += dc;
+      }
+    }
+  }
+  return moves;
+}
+
+function getPawnMoves(board, row, col, color) {
+  const moves = [];
+  const forward = color === RED ? -1 : 1;
+  const crossed = hasCrossedRiver(row, color);
+
+  const candidates = [{ dr: forward, dc: 0 }];
+  if (crossed) {
+    candidates.push({ dr: 0, dc: -1 }, { dr: 0, dc: 1 });
+  }
+
+  for (const { dr, dc } of candidates) {
+    const nr = row + dr, nc = col + dc;
+    if (!inBounds(nr, nc)) continue;
+    const target = board[nr][nc];
+    if (!target || target.color !== color) moves.push({ row: nr, col: nc });
+  }
+  return moves;
+}
+
+function getCandidateMoves(board, row, col) {
+  const piece = board[row][col];
+  if (!piece) return [];
+  const { type, color } = piece;
+  switch (type) {
+    case PIECE_TYPE.KING: return getKingMoves(board, row, col, color);
+    case PIECE_TYPE.ADVISOR: return getAdvisorMoves(board, row, col, color);
+    case PIECE_TYPE.ELEPHANT: return getElephantMoves(board, row, col, color);
+    case PIECE_TYPE.HORSE: return getHorseMoves(board, row, col, color);
+    case PIECE_TYPE.ROOK: return getRookMoves(board, row, col, color);
+    case PIECE_TYPE.CANNON: return getCannonMoves(board, row, col, color);
+    case PIECE_TYPE.PAWN: return getPawnMoves(board, row, col, color);
+    default: return [];
+  }
+}
+
+// ==================== 将军/将帅对面检测 ====================
+
+function kingsAreFacing(board) {
+  const redKing = findKing(board, RED);
+  const blackKing = findKing(board, BLACK);
+  if (!redKing || !blackKing) return false;
+  if (redKing.col !== blackKing.col) return false;
+  const minRow = Math.min(redKing.row, blackKing.row);
+  const maxRow = Math.max(redKing.row, blackKing.row);
+  for (let r = minRow + 1; r < maxRow; r++) {
+    if (board[r][redKing.col]) return false;
+  }
+  return true;
+}
+
+function isKingInCheck(board, color) {
+  const king = findKing(board, color);
+  if (!king) return true;
+  return isSquareAttacked(board, king.row, king.col, opponentColor(color));
+}
+
+function isSquareAttacked(board, row, col, enemyColor) {
+  // Rook / Cannon / King orthogonal attacks
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+    let foundPiece = false;
+    for (let nr = row + dr, nc = col + dc; inBounds(nr, nc); nr += dr, nc += dc) {
+      const p = board[nr][nc];
+      if (!p) continue;
+      if (!foundPiece) {
+        if (p.color === enemyColor && (p.type === PIECE_TYPE.ROOK || p.type === PIECE_TYPE.KING)) return true;
+        foundPiece = true;
+      } else {
+        if (p.color === enemyColor && p.type === PIECE_TYPE.CANNON) return true;
+        break;
+      }
+    }
+  }
+
+  // Horse attacks (8 L-positions, check leg blocking)
+  const horsePatterns = [
+    { lr: -1, lc: 0, dr: -2, dc: -1 }, { lr: -1, lc: 0, dr: -2, dc: 1 },
+    { lr:  1, lc: 0, dr:  2, dc: -1 }, { lr:  1, lc: 0, dr:  2, dc: 1 },
+    { lr: 0, lc: -1, dr: -1, dc: -2 }, { lr: 0, lc: -1, dr:  1, dc: -2 },
+    { lr: 0, lc:  1, dr: -1, dc:  2 }, { lr: 0, lc:  1, dr:  1, dc:  2 },
+  ];
+  for (const { lr, lc, dr, dc } of horsePatterns) {
+    const legR = row + lr, legC = col + lc;
+    if (!inBounds(legR, legC) || board[legR][legC]) continue;
+    const nr = row + dr, nc = col + dc;
+    if (!inBounds(nr, nc)) continue;
+    const p = board[nr][nc];
+    if (p && p.color === enemyColor && p.type === PIECE_TYPE.HORSE) return true;
+  }
+
+  // Advisor attacks (4 diagonal neighbors, only if target is in any palace)
+  for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    const nr = row + dr, nc = col + dc;
+    if (!inBounds(nr, nc)) continue;
+    const p = board[nr][nc];
+    if (p && p.color === enemyColor && p.type === PIECE_TYPE.ADVISOR) return true;
+  }
+
+  // Elephant attacks (2-step diagonal, check eye blocking)
+  const elephantPatterns = [
+    { er: -1, ec: -1, dr: -2, dc: -2 }, { er: -1, ec: 1, dr: -2, dc: 2 },
+    { er:  1, ec: -1, dr:  2, dc: -2 }, { er:  1, ec: 1, dr:  2, dc: 2 },
+  ];
+  for (const { er, ec, dr, dc } of elephantPatterns) {
+    const eyeR = row + er, eyeC = col + ec;
+    if (!inBounds(eyeR, eyeC) || board[eyeR][eyeC]) continue;
+    const nr = row + dr, nc = col + dc;
+    if (!inBounds(nr, nc)) continue;
+    const p = board[nr][nc];
+    if (p && p.color === enemyColor && p.type === PIECE_TYPE.ELEPHANT) return true;
+  }
+
+  // Pawn attacks
+  if (enemyColor === RED) {
+    // Red pawn moves up (row decreases). It attacks from (row+1, col), and sideways if crossed river.
+    const pr = row + 1;
+    if (pr < BOARD_ROWS) {
+      if (board[pr][col] && board[pr][col].color === RED && board[pr][col].type === PIECE_TYPE.PAWN) return true;
+    }
+    // Sideways attacks: red pawn at (row, col±1) with crossed river (row <= 4)
+    if (row <= 4) {
+      if (col > 0 && board[row][col-1] && board[row][col-1].color === RED && board[row][col-1].type === PIECE_TYPE.PAWN) return true;
+      if (col < 8 && board[row][col+1] && board[row][col+1].color === RED && board[row][col+1].type === PIECE_TYPE.PAWN) return true;
+    }
+  } else {
+    // Black pawn moves down (row increases). It attacks from (row-1, col), and sideways if crossed river.
+    const pr = row - 1;
+    if (pr >= 0) {
+      if (board[pr][col] && board[pr][col].color === BLACK && board[pr][col].type === PIECE_TYPE.PAWN) return true;
+    }
+    // Sideways attacks: black pawn at (row, col±1) with crossed river (row >= 5)
+    if (row >= 5) {
+      if (col > 0 && board[row][col-1] && board[row][col-1].color === BLACK && board[row][col-1].type === PIECE_TYPE.PAWN) return true;
+      if (col < 8 && board[row][col+1] && board[row][col+1].color === BLACK && board[row][col+1].type === PIECE_TYPE.PAWN) return true;
+    }
+  }
+
+  return false;
+}
+
+// ==================== 合法走子过滤 ====================
+
+function getLegalMoves(board, row, col) {
+  const piece = board[row][col];
+  if (!piece) return [];
+  const candidates = getCandidateMoves(board, row, col);
+  const legal = [];
+  for (const move of candidates) {
+    // simulate move
+    const captured = board[move.row][move.col];
+    board[move.row][move.col] = piece;
+    board[row][col] = null;
+    if (!isKingInCheck(board, piece.color) && !kingsAreFacing(board)) {
+      legal.push({ row: move.row, col: move.col });
+    }
+    // undo
+    board[row][col] = piece;
+    board[move.row][move.col] = captured;
+  }
+  return legal;
+}
+
+function getAllMovesForColor(board, color) {
+  const allMoves = [];
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const piece = board[r][c];
+      if (piece && piece.color === color) {
+        const moves = getLegalMoves(board, r, c);
+        for (const move of moves) {
+          allMoves.push({ from: { row: r, col: c }, to: move });
+        }
+      }
+    }
+  }
+  return allMoves;
+}
+
+function getCaptureMoves(board, color) {
+  const captures = [];
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const piece = board[r][c];
+      if (!piece || piece.color !== color) continue;
+      const moves = getLegalMoves(board, r, c);
+      for (const move of moves) {
+        if (board[move.row][move.col]) {
+          captures.push({ from: { row: r, col: c }, to: move });
+        }
+      }
+    }
+  }
+  return captures;
+}
+
+// Quiescence search: extend search for captures at leaf nodes to avoid horizon effect
+function quiesce(board, alpha, beta, isMaximizing, aiColor, qDepth, maxQDepth) {
+  const standPat = evaluateFull(board, aiColor);
+
+  if (qDepth >= maxQDepth) return standPat;
+
+  const currentColor = isMaximizing ? aiColor : opponentColor(aiColor);
+
+  // Stand-pat cutoff
+  if (isMaximizing) {
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+  } else {
+    if (standPat <= alpha) return alpha;
+    if (standPat < beta) beta = standPat;
+  }
+
+  const captures = getCaptureMoves(board, currentColor);
+  if (captures.length === 0) return standPat;
+
+  sortMoves(captures, board);
+
+  if (isMaximizing) {
+    for (const move of captures) {
+      const cap = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = board[move.from.row][move.from.col];
+      board[move.from.row][move.from.col] = null;
+      const score = quiesce(board, alpha, beta, false, aiColor, qDepth + 1, maxQDepth);
+      board[move.from.row][move.from.col] = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = cap;
+      if (score >= beta) return beta;
+      if (score > alpha) alpha = score;
+    }
+    return alpha;
+  } else {
+    for (const move of captures) {
+      const cap = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = board[move.from.row][move.from.col];
+      board[move.from.row][move.from.col] = null;
+      const score = quiesce(board, alpha, beta, true, aiColor, qDepth + 1, maxQDepth);
+      board[move.from.row][move.from.col] = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = cap;
+      if (score <= alpha) return alpha;
+      if (score < beta) beta = score;
+    }
+    return beta;
+  }
+}
+
+function applyMove(board, from, to) {
+  const piece = board[from.row][from.col];
+  const captured = board[to.row][to.col];
+  board[to.row][to.col] = piece;
+  board[from.row][from.col] = null;
+  return { piece, captured, from, to };
+}
+
+function undoMoveOnBoard(board, from, to, piece, captured) {
+  board[from.row][from.col] = piece;
+  board[to.row][to.col] = captured;
+}
+
+// ==================== 将死/困毙检测 ====================
+
+function isCheckmate(board, color) {
+  if (!isKingInCheck(board, color)) return false;
+  return getAllMovesForColor(board, color).length === 0;
+}
+
+function isStalemate(board, color) {
+  if (isKingInCheck(board, color)) return false;
+  return getAllMovesForColor(board, color).length === 0;
+}
+
+// ==================== AI ====================
+
+const PAWN_ADVANCE_BONUS = [0,0,0,0,0,0,0,0,0,  // row 0
+  0,0,0,0,0,0,0,0,0,   // row 1
+  0,0,0,0,0,0,0,0,0,   // row 2
+  5,10,15,20,20,20,15,10,5,  // row 3 (black pawns, close to promotion)
+  10,20,30,40,40,40,30,20,10, // row 4 (crossed river)
+  10,20,30,40,40,40,30,20,10, // row 5 (crossed river)
+  5,10,15,20,20,20,15,10,5,  // row 6 (red pawns, close to promotion)
+  0,0,0,0,0,0,0,0,0,   // row 7
+  0,0,0,0,0,0,0,0,0,   // row 8
+  0,0,0,0,0,0,0,0,0];  // row 9
+
+const HORSE_POS_BONUS = [
+  0,0,0,0,0,0,0,0,0,
+  0,5,10,10,10,10,10,5,0,
+  0,5,15,20,20,20,15,5,0,
+  0,5,15,25,30,25,15,5,0,
+  0,5,15,25,30,25,15,5,0,
+  0,5,15,25,30,25,15,5,0,
+  0,5,15,20,20,20,15,5,0,
+  0,5,10,10,10,10,10,5,0,
+  0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0];
+
+const ROOK_POS_BONUS = [
+  10,10,10,15,15,15,10,10,10,
+  10,10,10,15,15,15,10,10,10,
+  10,10,10,15,15,15,10,10,10,
+  20,20,20,25,25,25,20,20,20,
+  20,20,20,25,25,25,20,20,20,
+  20,20,20,25,25,25,20,20,20,
+  10,10,10,15,15,15,10,10,10,
+  5,5,5,10,10,10,5,5,5,
+  5,5,5,10,10,10,5,5,5,
+  0,0,0,5,5,5,0,0,0];
+
+function getPosIndex(row, col) { return row * BOARD_COLS + col; }
+
+function getPositionBonus(pieceType, color, row, col) {
+  switch (pieceType) {
+    case PIECE_TYPE.PAWN: {
+      const idx = color === RED ? getPosIndex(row, col) : getPosIndex(9 - row, col);
+      return PAWN_ADVANCE_BONUS[idx];
+    }
+    case PIECE_TYPE.HORSE: {
+      const idx = color === RED ? getPosIndex(row, col) : getPosIndex(9 - row, col);
+      return HORSE_POS_BONUS[idx];
+    }
+    case PIECE_TYPE.ROOK: {
+      const idx = color === RED ? getPosIndex(row, col) : getPosIndex(9 - row, col);
+      return ROOK_POS_BONUS[idx];
+    }
+    default: return 0;
+  }
+}
+
+function mvvlva(board, to, attacker) {
+  const victim = board[to.row][to.col];
+  if (!victim) return 0;
+  return PIECE_VALUES[victim.type] * 100 - PIECE_VALUES[attacker.type];
+}
+
+function sortMoves(moves, board) {
+  return moves.sort((a, b) => {
+    const pieceA = board[a.from.row][a.from.col];
+    const pieceB = board[b.from.row][b.from.col];
+    const scoreA = mvvlva(board, a.to, pieceA);
+    const scoreB = mvvlva(board, b.to, pieceB);
+    return scoreB - scoreA;
+  });
+}
+
+function evaluateSimple(board, aiColor) {
+  let score = 0;
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const piece = board[r][c];
+      if (!piece) continue;
+      let value = PIECE_VALUES[piece.type];
+      if (piece.type === PIECE_TYPE.PAWN && hasCrossedRiver(r, piece.color)) value += 30;
+      if (piece.color === RED) score += value;
+      else score -= value;
+    }
+  }
+  return aiColor === RED ? score : -score;
+}
+
+function evaluateFull(board, aiColor) {
+  let totalPieces = 0;
+  for (let r = 0; r < BOARD_ROWS; r++)
+    for (let c = 0; c < BOARD_COLS; c++)
+      if (board[r][c]) totalPieces++;
+
+  const myColor = aiColor;
+  const oppColor = opponentColor(aiColor);
+
+  let myKingPos = null, oppKingPos = null;
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const p = board[r][c];
+      if (!p) continue;
+      if (p.type === PIECE_TYPE.KING) {
+        if (p.color === myColor) myKingPos = { row: r, col: c };
+        else oppKingPos = { row: r, col: c };
+      }
+    }
+  }
+
+  let score = 0;
+
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const piece = board[r][c];
+      if (!piece) continue;
+      let value = PIECE_VALUES[piece.type];
+      const isMine = piece.color === myColor;
+
+      value += getPositionBonus(piece.type, piece.color, r, c);
+
+      if (piece.type === PIECE_TYPE.PAWN) {
+        if (hasCrossedRiver(r, piece.color)) value += 20;
+        // Bonus for connected pawns (adjacent pawns on same rank)
+        if (c > 0 && board[r][c-1] && board[r][c-1].type === PIECE_TYPE.PAWN && board[r][c-1].color === piece.color) value += 10;
+        if (c < 8 && board[r][c+1] && board[r][c+1].type === PIECE_TYPE.PAWN && board[r][c+1].color === piece.color) value += 10;
+      }
+
+      if (piece.type === PIECE_TYPE.CANNON) {
+        if (totalPieces > 24) value += 15;  // many pieces = more mount opportunities
+        else if (totalPieces < 12) value -= 10; // endgame: cannons lose power
+      }
+
+      if (piece.type === PIECE_TYPE.ROOK) {
+        // Rook mobility: count open lines
+        let openLines = 0;
+        for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+          let blocked = false;
+          for (let nr = r + dr, nc = c + dc; inBounds(nr, nc); nr += dr, nc += dc) {
+            if (board[nr][nc]) { blocked = true; break; }
+          }
+          if (!blocked) openLines++;
+        }
+        value += openLines * 5;
+        // Bonus for rook on opponent's territory
+        if (piece.color === RED && r <= 4) value += 15;
+        if (piece.color === BLACK && r >= 5) value += 15;
+        // Bonus for rook on opponent's back rank
+        if (piece.color === RED && r === 0) value += 20;
+        if (piece.color === BLACK && r === 9) value += 20;
+      }
+
+      if (piece.type === PIECE_TYPE.HORSE) {
+        // Penalty for edge columns
+        if (c === 0 || c === 8) value -= 20;
+        else if (c === 1 || c === 7) value -= 5;
+      }
+
+      if (piece.type === PIECE_TYPE.KING) {
+        // King safety: count defenders (own pieces in palace area)
+        const palRowMin = isMine ? (myColor === RED ? 7 : 0) : (oppColor === RED ? 7 : 0);
+        const palRowMax = isMine ? (myColor === RED ? 9 : 2) : (oppColor === RED ? 9 : 2);
+        let defenders = 0;
+        for (let pr = palRowMin; pr <= palRowMax; pr++) {
+          for (let pc = 3; pc <= 5; pc++) {
+            if (board[pr][pc] && board[pr][pc].color === piece.color && board[pr][pc].type !== PIECE_TYPE.KING) {
+              defenders++;
+            }
+          }
+        }
+        value += defenders * 5;
+        // Center file bonus
+        if (c === 4) value += 5;
+      }
+
+      if (isMine) score += value;
+      else score -= value;
+    }
+  }
+
+  // King safety evaluation
+  if (myKingPos) {
+    // Penalty if king is exposed to enemy rook/cannon on same file
+    for (const [dr, dc] of [[-1,0],[1,0]]) {
+      for (let nr = myKingPos.row + dr, nc = myKingPos.col; inBounds(nr, nc); nr += dr, nc += dc) {
+        const p = board[nr][nc];
+        if (p) {
+          if (p.color === oppColor && (p.type === PIECE_TYPE.ROOK || p.type === PIECE_TYPE.CANNON)) {
+            score -= 40;
+          }
+          break;
+        }
+      }
+    }
+    // Escape squares: count legal king moves
+    const myLegalMoves = getLegalMoves(board, myKingPos.row, myKingPos.col);
+    const escapeCount = myLegalMoves.length;
+    if (escapeCount === 0) score -= 50;
+    else if (escapeCount === 1) score -= 20;
+    else score += escapeCount * 3;
+  }
+
+  // Pressure opponent king
+  if (oppKingPos) {
+    const oppLegalMoves = getLegalMoves(board, oppKingPos.row, oppKingPos.col);
+    if (oppLegalMoves.length === 0) score += 40;
+    else if (oppLegalMoves.length === 1) score += 15;
+  }
+
+  // Mobility: lightweight estimate without full legal-move generation
+  let mobilityScore = 0;
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const p = board[r][c];
+      if (!p || p.color !== myColor) continue;
+      let moveCount = 0;
+      if (p.type === PIECE_TYPE.ROOK || p.type === PIECE_TYPE.CANNON) {
+        for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+          for (let nr = r + dr, nc = c + dc; inBounds(nr, nc); nr += dr, nc += dc) {
+            if (board[nr][nc]) break;
+            moveCount++;
+          }
+        }
+      } else if (p.type === PIECE_TYPE.HORSE) {
+        const legOffsets = [[-1,0], [1,0], [0,-1], [0,1]];
+        const destOffsets = [[[-2,-1],[-2,1]], [[2,-1],[2,1]], [[-1,-2],[1,-2]], [[-1,2],[1,2]]];
+        for (let i = 0; i < 4; i++) {
+          const lr = r + legOffsets[i][0], lc = c + legOffsets[i][1];
+          if (!inBounds(lr, lc) || board[lr][lc]) continue;
+          for (const [ddr, ddc] of destOffsets[i]) {
+            const nr = r + ddr, nc = c + ddc;
+            if (inBounds(nr, nc) && (!board[nr][nc] || board[nr][nc].color !== myColor)) moveCount++;
+          }
+        }
+      }
+      mobilityScore += Math.min(moveCount, 8);
+    }
+  }
+  score += mobilityScore;
+
+  return score;
+}
+
+function minimax(board, depth, alpha, beta, isMaximizing, aiColor, maxDepth, useQuiescence) {
+  const currentColor = isMaximizing ? aiColor : opponentColor(aiColor);
+
+  if (depth === 0) {
+    if (useQuiescence) {
+      return quiesce(board, alpha, beta, isMaximizing, aiColor, 0, 4);
+    }
+    return evaluateFull(board, aiColor);
+  }
+
+  const allMoves = getAllMovesForColor(board, currentColor);
+
+  if (allMoves.length === 0) {
+    if (isKingInCheck(board, currentColor)) {
+      // Prefer faster checkmates
+      return isMaximizing ? -99999 + (maxDepth - depth) : 99999 - (maxDepth - depth);
+    }
+    return isMaximizing ? -88888 : 88888;
+  }
+
+  sortMoves(allMoves, board);
+
+  if (isMaximizing) {
+    let maxEval = -Infinity;
+    for (const move of allMoves) {
+      const captured = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = board[move.from.row][move.from.col];
+      board[move.from.row][move.from.col] = null;
+      const eval_ = minimax(board, depth - 1, alpha, beta, false, aiColor, maxDepth, useQuiescence);
+      board[move.from.row][move.from.col] = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = captured;
+      maxEval = Math.max(maxEval, eval_);
+      alpha = Math.max(alpha, eval_);
+      if (beta <= alpha) break;
+    }
+    return maxEval;
+  } else {
+    let minEval = Infinity;
+    for (const move of allMoves) {
+      const captured = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = board[move.from.row][move.from.col];
+      board[move.from.row][move.from.col] = null;
+      const eval_ = minimax(board, depth - 1, alpha, beta, true, aiColor, maxDepth, useQuiescence);
+      board[move.from.row][move.from.col] = board[move.to.row][move.to.col];
+      board[move.to.row][move.to.col] = captured;
+      minEval = Math.min(minEval, eval_);
+      beta = Math.min(beta, eval_);
+      if (beta <= alpha) break;
+    }
+    return minEval;
+  }
+}
+
+const AI = {
+  getMove(board, color, difficulty) {
+    const allMoves = getAllMovesForColor(board, color);
+    if (allMoves.length === 0) return null;
+
+    if (difficulty === 'simple') {
+      // Depth 2 full minimax: looks 1 move ahead, very beatable
+      const searchDepth = 2;
+      sortMoves(allMoves, board);
+      let bestMove = allMoves[0];
+      let bestEval = -Infinity;
+      const searchBoard = cloneBoard(board);
+
+      for (const move of allMoves) {
+        const captured = searchBoard[move.to.row][move.to.col];
+        searchBoard[move.to.row][move.to.col] = searchBoard[move.from.row][move.from.col];
+        searchBoard[move.from.row][move.from.col] = null;
+        const eval_ = minimax(searchBoard, searchDepth - 1, -Infinity, Infinity, false, color, searchDepth, false);
+        searchBoard[move.from.row][move.from.col] = searchBoard[move.to.row][move.to.col];
+        searchBoard[move.to.row][move.to.col] = captured;
+        if (eval_ > bestEval) {
+          bestEval = eval_;
+          bestMove = move;
+        }
+      }
+      return bestMove;
+    }
+
+    if (difficulty === 'medium') {
+      // Depth 3 minimax + quiescence search on captures
+      const searchDepth = 3;
+      sortMoves(allMoves, board);
+      let bestMove = allMoves[0];
+      let bestEval = -Infinity;
+      const searchBoard = cloneBoard(board);
+
+      for (const move of allMoves) {
+        const captured = searchBoard[move.to.row][move.to.col];
+        searchBoard[move.to.row][move.to.col] = searchBoard[move.from.row][move.from.col];
+        searchBoard[move.from.row][move.from.col] = null;
+        const eval_ = minimax(searchBoard, searchDepth - 1, -Infinity, Infinity, false, color, searchDepth, true);
+        searchBoard[move.from.row][move.from.col] = searchBoard[move.to.row][move.to.col];
+        searchBoard[move.to.row][move.to.col] = captured;
+        if (eval_ > bestEval) {
+          bestEval = eval_;
+          bestMove = move;
+        }
+      }
+      return bestMove;
+    }
+
+    // Hard: depth 5 minimax + quiescence search
+    const searchDepth = 5;
+    sortMoves(allMoves, board);
+    let bestMove = allMoves[0];
+    let bestEval = -Infinity;
+    const searchBoard = cloneBoard(board);
+
+    for (const move of allMoves) {
+      const captured = searchBoard[move.to.row][move.to.col];
+      searchBoard[move.to.row][move.to.col] = searchBoard[move.from.row][move.from.col];
+      searchBoard[move.from.row][move.from.col] = null;
+      const eval_ = minimax(searchBoard, searchDepth - 1, -Infinity, Infinity, false, color, searchDepth, true);
+      searchBoard[move.from.row][move.from.col] = searchBoard[move.to.row][move.to.col];
+      searchBoard[move.to.row][move.to.col] = captured;
+      if (eval_ > bestEval) {
+        bestEval = eval_;
+        bestMove = move;
+      }
+    }
+    return bestMove;
+  }
+};
+
+// ==================== Canvas 渲染 ====================
+
+const CELL_SIZE = 60;
+const PADDING = 30;
+const PIECE_RADIUS = 25;
+
+function renderBoard(ctx, state) {
+  const { board, selectedPiece, validMoves, inCheck, currentPlayer, lastMove, gameOver, gameStatus, showTauntScreen } = state;
+  ctx.clearRect(0, 0, 540, 600);
+
+  // Wood grain background
+  const bgGrad = ctx.createLinearGradient(0, 0, 540, 600);
+  bgGrad.addColorStop(0, '#D4A76A');
+  bgGrad.addColorStop(0.3, '#C8944A');
+  bgGrad.addColorStop(0.6, '#D4A76A');
+  bgGrad.addColorStop(1, '#B8844C');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 540, 600);
+
+  // Subtle wood grain lines
+  ctx.strokeStyle = 'rgba(139, 90, 43, 0.08)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < 600; y += 3) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + Math.sin(y * 0.1) * 2);
+    ctx.lineTo(540, y + Math.sin(y * 0.1 + 1) * 2);
+    ctx.stroke();
+  }
+
+  // Border
+  ctx.strokeStyle = '#3E1F0A';
+  ctx.lineWidth = 3;
+  const bx = PADDING - 10, by = PADDING - 10;
+  const bw = 8 * CELL_SIZE + 20, bh = 9 * CELL_SIZE + 20;
+  ctx.strokeRect(bx, by, bw, bh);
+
+  // Fill board area
+  ctx.fillStyle = '#E8D5B0';
+  ctx.fillRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+
+  // Grid lines
+  ctx.strokeStyle = '#3E1F0A';
+  ctx.lineWidth = 1;
+
+  function gx(col) { return PADDING + col * CELL_SIZE; }
+  function gy(row) { return PADDING + row * CELL_SIZE; }
+
+  // Horizontal lines
+  for (let row = 0; row <= 9; row++) {
+    ctx.beginPath();
+    ctx.moveTo(gx(0), gy(row));
+    ctx.lineTo(gx(8), gy(row));
+    ctx.stroke();
+  }
+
+  // Vertical lines (with river gap)
+  for (let col = 0; col <= 8; col++) {
+    if (col === 0 || col === 8) {
+      // Border columns: continuous
+      ctx.beginPath();
+      ctx.moveTo(gx(col), gy(0));
+      ctx.lineTo(gx(col), gy(9));
+      ctx.stroke();
+    } else {
+      // Inner columns: break at river
+      ctx.beginPath();
+      ctx.moveTo(gx(col), gy(0));
+      ctx.lineTo(gx(col), gy(4));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(gx(col), gy(5));
+      ctx.lineTo(gx(col), gy(9));
+      ctx.stroke();
+    }
+  }
+
+  // Palace diagonals
+  ctx.strokeStyle = '#3E1F0A';
+  ctx.lineWidth = 1;
+  // Black palace
+  ctx.beginPath(); ctx.moveTo(gx(3), gy(0)); ctx.lineTo(gx(5), gy(2)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gx(5), gy(0)); ctx.lineTo(gx(3), gy(2)); ctx.stroke();
+  // Red palace
+  ctx.beginPath(); ctx.moveTo(gx(3), gy(7)); ctx.lineTo(gx(5), gy(9)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gx(5), gy(7)); ctx.lineTo(gx(3), gy(9)); ctx.stroke();
+
+  // River text
+  ctx.fillStyle = '#3E1F0A';
+  ctx.font = 'bold 22px "KaiTi", "STKaiti", "SimSun", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const riverY = (gy(4) + gy(5)) / 2;
+  ctx.fillText('楚  河', gx(2), riverY);
+  ctx.fillText('汉  界', gx(6), riverY);
+
+  // Last move highlight
+  if (lastMove) {
+    ctx.fillStyle = 'rgba(255, 255, 0, 0.25)';
+    ctx.fillRect(gx(lastMove.from.col) - CELL_SIZE/2, gy(lastMove.from.row) - CELL_SIZE/2, CELL_SIZE, CELL_SIZE);
+    ctx.fillRect(gx(lastMove.to.col) - CELL_SIZE/2, gy(lastMove.to.row) - CELL_SIZE/2, CELL_SIZE, CELL_SIZE);
+  }
+
+  // Valid move indicators
+  for (const move of validMoves) {
+    const mx = gx(move.col), my = gy(move.row);
+    if (board[move.row][move.col]) {
+      // Capture indicator: red ring
+      ctx.beginPath();
+      ctx.arc(mx, my, PIECE_RADIUS + 3, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(220, 50, 50, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      // Empty square: small dot
+      ctx.beginPath();
+      ctx.arc(mx, my, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.fill();
+    }
+  }
+
+  // Selected piece highlight
+  if (selectedPiece) {
+    const sx = gx(selectedPiece.col), sy = gy(selectedPiece.row);
+    ctx.beginPath();
+    ctx.arc(sx, sy, PIECE_RADIUS + 4, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 215, 0, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Draw pieces
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const piece = board[r][c];
+      if (!piece) continue;
+      drawPiece(ctx, gx(c), gy(r), piece);
+    }
+  }
+
+  // Check indicator
+  if (inCheck) {
+    const king = findKing(board, currentPlayer);
+    if (king) {
+      const kx = gx(king.col), ky = gy(king.row);
+      ctx.beginPath();
+      ctx.arc(kx, ky, PIECE_RADIUS + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 0, 0, 0.6)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(kx, ky, PIECE_RADIUS + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 0, 0, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  // Game over overlay (skip if simple-lose screen is showing via Vue overlay)
+  if (gameOver && !showTauntScreen) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(PADDING, PADDING, 8 * CELL_SIZE, 9 * CELL_SIZE);
+
+    ctx.fillStyle = '#FFD700';
+    ctx.font = 'bold 40px "KaiTi", "STKaiti", "SimSun", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let msg = '和棋';
+    if (gameStatus === 'red_wins') msg = '红方胜！';
+    else if (gameStatus === 'black_wins') msg = '黑方胜！';
+    ctx.fillText(msg, PADDING + 4 * CELL_SIZE, PADDING + 4.5 * CELL_SIZE);
+  }
+}
+
+function drawPiece(ctx, x, y, piece) {
+  // Shadow
+  ctx.beginPath();
+  ctx.arc(x + 2, y + 2, PIECE_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.fill();
+
+  // Outer ring
+  ctx.beginPath();
+  ctx.arc(x, y, PIECE_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = '#F5E6C8';
+  ctx.fill();
+  ctx.strokeStyle = '#3E1F0A';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Inner ring
+  ctx.beginPath();
+  ctx.arc(x, y, PIECE_RADIUS - 4, 0, Math.PI * 2);
+  ctx.strokeStyle = '#8B5E3C';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Gradient fill
+  const grad = ctx.createRadialGradient(x - 5, y - 5, 2, x, y, PIECE_RADIUS - 3);
+  grad.addColorStop(0, '#FFF8E7');
+  grad.addColorStop(1, '#E8D5B0');
+  ctx.beginPath();
+  ctx.arc(x, y, PIECE_RADIUS - 3, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Text
+  const char = PIECE_CHARS[piece.color][piece.type];
+  ctx.fillStyle = piece.color === RED ? '#CC0000' : '#1A1A1A';
+  ctx.font = 'bold 22px "KaiTi", "STKaiti", "SimSun", "Microsoft YaHei", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(char, x, y + 1);
+}
+
+function canvasCoordsToGrid(canvas, mouseX, mouseY) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const x = (mouseX - rect.left) * scaleX;
+  const y = (mouseY - rect.top) * scaleY;
+  const col = Math.round((x - PADDING) / CELL_SIZE);
+  const row = Math.round((y - PADDING) / CELL_SIZE);
+  if (col < 0 || col > 8 || row < 0 || row > 9) return null;
+  const cx = PADDING + col * CELL_SIZE;
+  const cy = PADDING + row * CELL_SIZE;
+  const dist = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2);
+  if (dist > PIECE_RADIUS + 8) return null;
+  return { row, col };
+}
+
+// ==================== localStorage ====================
+
+const STORAGE_KEY = 'chinese_chess_progress';
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { unlockedDifficulties: ['simple'], stats: { simple: { wins: 0, losses: 0 }, medium: { wins: 0, losses: 0 }, hard: { wins: 0, losses: 0 } } };
+    return JSON.parse(raw);
+  } catch {
+    return { unlockedDifficulties: ['simple'], stats: { simple: { wins: 0, losses: 0 }, medium: { wins: 0, losses: 0 }, hard: { wins: 0, losses: 0 } } };
+  }
+}
+
+function saveProgress(progress) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  } catch { /* storage full or unavailable */ }
+}
+
+function recordGameResult(difficulty, didWin) {
+  const progress = loadProgress();
+  if (!progress.stats[difficulty]) {
+    progress.stats[difficulty] = { wins: 0, losses: 0 };
+  }
+  progress.stats[difficulty].totalGames = (progress.stats[difficulty].totalGames || 0) + 1;
+  if (didWin) {
+    progress.stats[difficulty].wins++;
+    if (difficulty === 'simple' && !progress.unlockedDifficulties.includes('medium')) {
+      progress.unlockedDifficulties.push('medium');
+    }
+    if (difficulty === 'medium' && !progress.unlockedDifficulties.includes('hard')) {
+      progress.unlockedDifficulties.push('hard');
+    }
+  } else {
+    progress.stats[difficulty].losses++;
+  }
+  saveProgress(progress);
+  return progress;
+}
+
+// ==================== 联机配置 ====================
+const WS_URL = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ? 'ws://localhost:8080'
+  : 'wss://' + location.hostname + ':8080';
+// 部署 Railway 后替换为: 'wss://你的服务名.up.railway.app'
+
+// ==================== Vue 应用 ====================
+
+const app = Vue.createApp({
+  data() {
+    const progress = loadProgress();
+    return {
+      gameMode: 'pvp',
+      aiDifficulty: 'simple',
+      unlockedDifficulties: progress.unlockedDifficulties || ['simple'],
+      board: createInitialBoard(),
+      currentPlayer: RED,
+      selectedPiece: null,
+      validMoves: [],
+      moveHistory: [],
+      boardHistory: [],
+      gameOver: false,
+      gameStatus: 'playing',
+      inCheck: false,
+      aiThinking: false,
+      lastMove: null,
+      moveNumber: 0,
+      showTauntScreen: false,
+      tauntText: '',
+      tauntSubText: '',
+      onlineMode: 'idle',
+      roomId: '',
+      joinRoomId: '',
+      ws: null,
+      myColor: '',
+      isMyTurn: false,
+      opponentConnected: true,
+      undoPending: false,
+      connectionError: '',
+      processingRemote: false,
+    };
+  },
+
+  computed: {
+    statusText() {
+      if (this.gameOver) {
+        if (this.gameStatus === 'red_wins') return '红方胜！';
+        if (this.gameStatus === 'black_wins') return '黑方胜！';
+        return '和棋';
+      }
+      if (this.aiThinking) return 'AI 思考中...';
+      if (this.inCheck) return this.currentPlayer === RED ? '红方被将军！' : '黑方被将军！';
+      if (this.gameMode === 'online' && !this.opponentConnected) return '对手已断线';
+      return this.currentPlayer === RED ? '红方走棋' : '黑方走棋';
+    },
+
+    canUndo() {
+      if (this.aiThinking || this.gameOver) return false;
+      if (this.gameMode === 'online') return this.isMyTurn && this.moveHistory.length >= 2 && !this.undoPending;
+      if (this.gameMode === 'pvp') return this.moveHistory.length > 0;
+      return this.moveHistory.length >= 2 && this.currentPlayer === RED;
+    },
+  },
+
+  mounted() {
+    this.$nextTick(() => this.render());
+  },
+
+  watch: {
+    currentPlayer(val) {
+      if (this.gameMode === 'online') {
+        this.isMyTurn = (val === (this.myColor === 'red' ? RED : BLACK));
+        this.render();
+        return;
+      }
+      if (this.gameMode === 'ai' && !this.gameOver && val === BLACK) {
+        this.aiThinking = true;
+        this.render();
+        this.$nextTick(() => {
+          setTimeout(() => this.triggerAI(), 80);
+        });
+      }
+    },
+  },
+
+  methods: {
+    render() {
+      const canvas = this.$refs.boardCanvas;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      renderBoard(ctx, {
+        board: this.board,
+        selectedPiece: this.selectedPiece,
+        validMoves: this.validMoves,
+        inCheck: this.inCheck,
+        currentPlayer: this.currentPlayer,
+        lastMove: this.lastMove,
+        gameOver: this.gameOver,
+        gameStatus: this.gameStatus,
+        showTauntScreen: this.showTauntScreen,
+      });
+    },
+
+    handleCanvasClick(event) {
+      if (this.aiThinking || this.gameOver) return;
+      if (this.gameMode === 'online' && !this.isMyTurn) return;
+      if (this.gameMode === 'ai' && this.currentPlayer === BLACK) return;
+
+      const canvas = this.$refs.boardCanvas;
+      const pos = canvasCoordsToGrid(canvas, event.clientX, event.clientY);
+      if (!pos) return;
+
+      const piece = this.board[pos.row][pos.col];
+
+      // If a piece is already selected
+      if (this.selectedPiece) {
+        // Click on a valid move destination
+        const isTarget = this.validMoves.some(m => m.row === pos.row && m.col === pos.col);
+        if (isTarget) {
+          this.doMove(this.selectedPiece, pos);
+          return;
+        }
+        // Click on own piece: reselect
+        if (piece && piece.color === this.currentPlayer) {
+          this.selectPiece(pos);
+          return;
+        }
+        // Click elsewhere: deselect
+        this.selectedPiece = null;
+        this.validMoves = [];
+        this.render();
+        return;
+      }
+
+      // No piece selected: select own piece
+      if (piece && piece.color === this.currentPlayer) {
+        this.selectPiece(pos);
+      }
+    },
+
+    selectPiece(pos) {
+      this.selectedPiece = pos;
+      this.validMoves = getLegalMoves(this.board, pos.row, pos.col);
+      this.render();
+    },
+
+    doMove(from, to) {
+      this.boardHistory.push(cloneBoard(this.board));
+      const result = applyMove(this.board, from, to);
+      this.moveNumber++;
+      const pieceChar = PIECE_CHARS[result.piece.color][result.piece.type];
+
+      let captureText = '';
+      if (result.captured) {
+        const capChar = PIECE_CHARS[result.captured.color][result.captured.type];
+        captureText = `吃${capChar}`;
+      }
+
+      this.lastMove = { from, to };
+
+      const numStr = String(this.moveNumber).padStart(2, '0');
+      this.moveHistory.push({
+        pieceColor: result.piece.color,
+        pieceType: result.piece.type,
+        label: `${numStr}. ${result.piece.color === RED ? '红' : '黑'}${pieceChar} (${from.col},${from.row})→(${to.col},${to.row})${captureText}`,
+      });
+
+      this.selectedPiece = null;
+      this.validMoves = [];
+
+      const nextPlayer = opponentColor(this.currentPlayer);
+
+      if (isCheckmate(this.board, nextPlayer)) {
+        this.gameOver = true;
+        this.gameStatus = this.currentPlayer === RED ? 'red_wins' : 'black_wins';
+        this.inCheck = true;
+        this.onGameEnd();
+      } else if (isStalemate(this.board, nextPlayer)) {
+        this.gameOver = true;
+        this.gameStatus = this.currentPlayer === RED ? 'red_wins' : 'black_wins';
+        this.onGameEnd();
+      } else {
+        this.inCheck = isKingInCheck(this.board, nextPlayer);
+        this.currentPlayer = nextPlayer;
+      }
+
+      if (!this.processingRemote && this.gameMode === 'online' && this.ws) {
+        this.send({ type: 'move', payload: { fromRow: from.row, fromCol: from.col, toRow: to.row, toCol: to.col } });
+      }
+
+      this.render();
+      this.$nextTick(() => this.scrollMoveList());
+    },
+
+    doRemoteMove(payload) {
+      const { fromRow, fromCol, toRow, toCol } = payload;
+      const from = { row: fromRow, col: fromCol };
+      const to = { row: toRow, col: toCol };
+      const piece = this.board[fromRow][fromCol];
+      if (!piece) return;
+      this.currentPlayer = piece.color;
+      this.selectedPiece = from;
+      this.processingRemote = true;
+      this.doMove(from, to);
+      this.processingRemote = false;
+    },
+
+    triggerAI() {
+      if (this.gameOver || this.gameMode !== 'ai' || this.currentPlayer !== BLACK) {
+        this.aiThinking = false;
+        return;
+      }
+      const aiColor = BLACK;
+      const move = AI.getMove(this.board, aiColor, this.aiDifficulty);
+      this.aiThinking = false;
+
+      if (!move) {
+        this.gameOver = true;
+        this.gameStatus = 'red_wins';
+        this.onGameEnd();
+        this.render();
+        return;
+      }
+
+      this.doMove(move.from, move.to);
+    },
+
+    undoMove() {
+      if (!this.canUndo) return;
+
+      if (this.gameMode === 'online') {
+        this.undoPending = true;
+        this.send({ type: 'undo_request', payload: {} });
+        this.render();
+        return;
+      }
+
+      if (this.gameMode === 'ai') {
+        // Undo AI move + player move
+        for (let i = 0; i < 2; i++) {
+          if (this.boardHistory.length === 0) break;
+          this.board = this.boardHistory.pop();
+          this.moveHistory.pop();
+        }
+        this.currentPlayer = RED;
+      } else {
+        // Undo one move
+        if (this.boardHistory.length === 0) return;
+        this.board = this.boardHistory.pop();
+        this.moveHistory.pop();
+        this.currentPlayer = opponentColor(this.currentPlayer);
+      }
+
+      this.gameOver = false;
+      this.gameStatus = 'playing';
+      this.selectedPiece = null;
+      this.validMoves = [];
+      this.moveNumber = this.moveHistory.length;
+
+      this.inCheck = isKingInCheck(this.board, this.currentPlayer);
+      this.lastMove = null;
+      this.render();
+    },
+
+    startNewGame() {
+      this.board = createInitialBoard();
+      this.currentPlayer = RED;
+      this.selectedPiece = null;
+      this.validMoves = [];
+      this.moveHistory = [];
+      this.boardHistory = [];
+      this.gameOver = false;
+      this.gameStatus = 'playing';
+      this.inCheck = false;
+      this.aiThinking = false;
+      this.lastMove = null;
+      this.moveNumber = 0;
+      this.showTauntScreen = false;
+      this.undoPending = false;
+      this.isMyTurn = (this.gameMode === 'online' && this.myColor === 'red');
+      this.render();
+    },
+
+    requestUndo() {
+      if (!this.canUndo) return;
+      this.undoPending = true;
+      this.send({ type: 'undo_request', payload: {} });
+      this.render();
+    },
+
+    resignGame() {
+      if (!confirm('确定认输？')) return;
+      this.send({ type: 'resign', payload: {} });
+      this.gameOver = true;
+      this.gameStatus = this.myColor === 'red' ? 'black_wins' : 'red_wins';
+      this.render();
+    },
+
+    switchMode(mode) {
+      if (mode === 'online') {
+        this.disconnectWebSocket();
+      }
+      this.gameMode = mode;
+      this.startNewGame();
+    },
+
+    changeDifficulty(diff) {
+      if (!this.unlockedDifficulties.includes(diff)) return;
+      this.aiDifficulty = diff;
+      this.startNewGame();
+    },
+
+    onGameEnd() {
+      if (this.gameMode === 'online') return;
+      if (this.gameMode === 'ai') {
+        const didWin = (this.gameStatus === 'red_wins');
+        const progress = recordGameResult(this.aiDifficulty, didWin);
+        this.unlockedDifficulties = [...progress.unlockedDifficulties];
+        if (!didWin) {
+          this.tauntText = '哎哟，还得练，再来一局吧';
+          this.tauntSubText = '别灰心，点击屏幕再来一局~';
+          this.showTauntScreen = true;
+        } else {
+          this.tauntText = '哎哟，不错哦！';
+          this.tauntSubText = '点击屏幕继续挑战更强对手~';
+          this.showTauntScreen = true;
+        }
+      }
+    },
+
+    scrollMoveList() {
+      const el = this.$refs.moveList;
+      if (el) el.scrollTop = el.scrollHeight;
+    },
+
+    // ===== 联机对战方法 =====
+
+    connectWebSocket() {
+      try {
+        const ws = new WebSocket(WS_URL);
+        ws.onopen = () => {
+          this.connectionError = '';
+          this._pingTimer = setInterval(() => {
+            this.send({ type: 'ping', payload: {} });
+          }, 30000);
+        };
+        ws.onmessage = (e) => {
+          try {
+            const msg = JSON.parse(e.data);
+            this.handleServerMessage(msg);
+          } catch (err) {
+            console.error('消息解析失败', err);
+          }
+        };
+        ws.onclose = () => {
+          if (this.gameMode === 'online' && this.onlineMode === 'playing') {
+            this.opponentConnected = false;
+          }
+          console.log('WebSocket 已断开');
+        };
+        ws.onerror = () => {
+          this.connectionError = '连接服务器失败';
+        };
+        this.ws = ws;
+      } catch (e) {
+        this.connectionError = '无法连接服务器';
+      }
+    },
+
+    disconnectWebSocket() {
+      if (this._pingTimer) { clearInterval(this._pingTimer); this._pingTimer = null; }
+      if (this.ws) {
+        this.ws.close();
+        this.ws = null;
+      }
+      this.onlineMode = 'idle';
+      this.roomId = '';
+      this.myColor = '';
+      this.isMyTurn = false;
+      this.opponentConnected = true;
+      this.undoPending = false;
+    },
+
+    send(msg) {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify(msg));
+      }
+    },
+
+    createRoom() {
+      this.disconnectWebSocket();
+      this.connectWebSocket();
+      const waitForOpen = setInterval(() => {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+          clearInterval(waitForOpen);
+          this.send({ type: 'create_room', payload: {} });
+        }
+      }, 100);
+      setTimeout(() => { clearInterval(waitForOpen); }, 5000);
+    },
+
+    joinRoom() {
+      if (!this.joinRoomId) return;
+      this.disconnectWebSocket();
+      this.connectWebSocket();
+      const code = this.joinRoomId.toUpperCase().trim();
+      const waitForOpen = setInterval(() => {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+          clearInterval(waitForOpen);
+          this.send({ type: 'join_room', payload: { roomId: code } });
+        }
+      }, 100);
+      setTimeout(() => { clearInterval(waitForOpen); }, 5000);
+    },
+
+    leaveRoom() {
+      this.disconnectWebSocket();
+      this.startNewGame();
+    },
+
+    copyRoomId() {
+      if (this.roomId && navigator.clipboard) {
+        navigator.clipboard.writeText(this.roomId).then(() => {
+          alert('房间号已复制: ' + this.roomId);
+        });
+      }
+    },
+
+    handleServerMessage(msg) {
+      const { type, payload } = msg;
+      switch (type) {
+        case 'room_created':
+          this.roomId = payload.roomId;
+          this.myColor = 'red';
+          this.onlineMode = 'hosting';
+          this.joinRoomId = '';
+          break;
+
+        case 'game_start':
+          this.onlineMode = 'playing';
+          this.opponentConnected = true;
+          this.startNewGame();
+          this.isMyTurn = (this.myColor === 'red');
+          break;
+
+        case 'opponent_move':
+          this.doRemoteMove(payload);
+          break;
+
+        case 'undo_request':
+          if (confirm('对方请求悔棋，是否同意？')) {
+            this.send({ type: 'undo_response', payload: { accepted: true } });
+            // Undo both sides' last move locally
+            this.performUndoBoth();
+          } else {
+            this.send({ type: 'undo_response', payload: { accepted: false } });
+          }
+          break;
+
+        case 'undo_response':
+          if (payload.accepted) {
+            this.undoPending = false;
+            this.performUndoBoth();
+          } else {
+            this.undoPending = false;
+            alert('对方拒绝了悔棋请求');
+          }
+          break;
+
+        case 'undo_accepted':
+          this.undoPending = false;
+          this.performUndoBoth();
+          break;
+
+        case 'opponent_resign':
+          this.gameOver = true;
+          this.gameStatus = this.myColor === 'red' ? 'red_wins' : 'black_wins';
+          this.render();
+          break;
+
+        case 'opponent_disconnected':
+          this.opponentConnected = false;
+          if (payload.timeout) {
+            alert('对手已离开');
+          }
+          this.render();
+          break;
+
+        case 'error':
+          this.connectionError = payload.message;
+          alert(payload.message);
+          break;
+
+        case 'pong':
+          break;
+      }
+    },
+
+    performUndoBoth() {
+      // Undo the opponent's last move and our last move (2 steps total)
+      for (let i = 0; i < 2; i++) {
+        if (this.boardHistory.length === 0) break;
+        this.board = this.boardHistory.pop();
+        this.moveHistory.pop();
+      }
+      this.currentPlayer = RED;
+      this.gameOver = false;
+      this.gameStatus = 'playing';
+      this.selectedPiece = null;
+      this.validMoves = [];
+      this.moveNumber = this.moveHistory.length;
+      this.inCheck = isKingInCheck(this.board, this.currentPlayer);
+      this.lastMove = null;
+      this.isMyTurn = (this.myColor === 'red');
+      this.render();
+    },
+  },
+});
+
+app.mount('#app');
+</script>
+</body>
+</html>

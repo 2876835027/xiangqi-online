@@ -1,0 +1,11 @@
+{
+  "name": "xiangqi-server",
+  "version": "1.0.0",
+  "description": "中国象棋联机对战服务器",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}
